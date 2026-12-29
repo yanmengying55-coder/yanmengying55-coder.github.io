@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>筑境 AI · 空间设计工作台</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#20342f;background:#f4f5f0;font:14px/1.65 system-ui,"Microsoft YaHei",sans-serif}header,nav,.row,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header,footer{justify-content:space-between;padding:16px 3%}header{background:#163e36;color:white}strong{font-size:20px}small,footer{color:#62746d;font-size:12px}header small{color:#c1dfcf;letter-spacing:2px}button,select,input,textarea{font:inherit;color:inherit;border:1px solid #d9dfd9;border-radius:9px;background:white;padding:8px 13px;max-width:100%}button,select{cursor:pointer}button:hover{border-color:#368a6b;background:#edf7ee}header button,.go{background:#c8ef98;color:#163e36;border-color:transparent;font-weight:650}header button:first-child{background:none;color:white;border-color:#759088}main{display:grid;grid-template-columns:320px minmax(0,1fr) 250px;gap:14px;margin:20px 2% 0}section,aside,dialog{background:white;border:1px solid #dfe5dd;border-radius:16px;min-width:0;overflow:hidden}aside,dialog{padding:20px}h2,h3,p{margin:0 0 13px}h2{font-size:18px}h3{font-size:14px;margin-top:18px}textarea{width:100%;resize:vertical;display:block;margin:10px 0;padding:12px;background:#f9faf7}button.active,.primary{background:#185643;color:white;border-color:#185643}.row>*{flex:auto}.row button{padding:7px 9px}#note{background:#eff6eb;border-radius:10px;padding:13px;margin:15px 0;white-space:pre-line}nav{padding:14px;border-bottom:1px solid #e6eae4}nav button{border:0}#stage{height:clamp(440px,61vh,820px);background:radial-gradient(#cbd6d1 .75px,transparent 1px) 0 0/16px 16px,#f9faf7;display:grid;place-items:center;overflow:auto}svg{width:100%;height:100%;max-height:60vh}#legend{padding:15px;border-top:1px solid #e6eae4}#zones button{display:flex;align-items:center;width:100%;gap:8px;margin:6px 0;text-align:left;padding:10px 8px}i{width:11px;height:11px;border-radius:3px;display:inline-block;flex-shrink:0}b{margin-left:auto}#info{font-size:23px;font-weight:bold;margin:10px 0}dialog{width:min(530px,94vw);max-height:90vh;overflow:auto}dialog::backdrop{background:#0a252779}#brief{background:white;padding:7%;align-self:stretch;width:100%;white-space:pre-wrap;line-height:2}summary{cursor:pointer;margin:14px 0;color:#225d4b}#log{max-height:160px;overflow:auto}#log button{width:100%;margin:3px 0}#msg{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#173f35;color:white;border-radius:12px;padding:12px 20px;z-index:5}#msg:empty{display:none}input[type=range]{width:100%;accent-color:#195943}a{color:inherit}#ref{max-width:100%;max-height:200px} @media(max-width:1100px){main{grid-template-columns:290px 1fr}aside:last-child{grid-column:1/-1}#zones{display:grid;grid-template-columns:1fr 1fr;gap:4px}}@media(max-width:750px){main{display:flex;flex-direction:column}header small{display:none}#stage{height:410px}nav{gap:2px}nav button{padding:8px}aside{padding:15px}#zones{display:block}}@media print{header,aside,footer,nav,#legend{display:none}main{display:block}#stage{height:auto;overflow:visible}svg{height:70vh}}
+</style>
+<header><div class="row"><strong>◩ 筑境 AI</strong><small>ARCHMIND / 空间工作台</small></div><div class="row"><button onclick="undo()">撤销</button><button onclick="show('out')">导出方案 ↗</button></div></header>
+<main><aside><h2>描述你的空间</h2><div class="row"><button onclick="example(0)">自习室</button><button onclick="example(1)">健身房</button><button onclick="example(2)">咖啡厅</button></div>
+<textarea id="ask" rows="5" aria-label="空间需求" placeholder="继续修改，例如把静音区扩大 20%，改成暖色原木风"></textarea>
+<div class="row"><select id="mode" aria-label="生成方式"><option>本地规则</option><option>浏览器 AI</option></select><button class="primary" id="run" onclick="run()">生成方案 ↑</button></div>
+<div id="note" role="status"></div>
+<div class="row"><button onclick="bridge()">用 ChatGPT 深化 ↗</button></div>
+<details><summary>参考图 · 本地对照</summary><input type="file" accept="image/*" onchange="if(this.files[0])$('ref').src=URL.createObjectURL(this.files[0])"><img id="ref" alt=""><small>仅供目视对照，不自动识图。需要分析时请在对话中另附图纸。</small></details>
+<details><summary>本机历史版本</summary><div id="log"></div></details>
+<small>本地规则按关键词排布。浏览器 AI 首次使用需下载约 1 GB 模型并支持 WebGPU。项目只存于当前浏览器。</small></aside>
+<section><nav id="tabs"></nav><div id="stage"></div><div id="legend"></div></section>
+<aside><h2 id="name"></h2><div id="info"></div><small id="dims"></small><h3>功能分区 · 选择调整</h3><div id="zones"></div>
+<label id="ratio" for="size"></label><input type="range" id="size" min="3" max="72" oninput="resizeZone(this.value)" onchange="save()">
+<div class="row"><button onclick="move(-1)">前移</button><button onclick="move(1)">后移</button><button onclick="edit()">编辑</button></div>
+<small>调整占比时其余区域按比例分配。前两区靠北侧采光面。</small></aside></main>
+<footer><a href="/">← 个人主页</a><span>概念推演 · 矩形净空间假设 · 未校核承重、消防、疏散和无障碍要求</span></footer>
+<dialog id="modal"><button style="float:right" onclick="$('modal').close()">关闭</button><div id="body"></div></dialog><div id="msg"></div>
+<script>
+const $=id=>document.getElementById(id),rnd=n=>+n.toFixed(2),esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const types=['自习室','健身房','咖啡厅'],sets=[['静音区','阅读区','讨论室','接待区','休息区','储物区'],['有氧区','力量区','瑜伽室','前台','更衣区','私教室'],['窗边座位','散座区','咖啡吧台','入口','后厨','仓储区']],samples=['设计一个 360 平米的原木风自习室，长 24 米，层高 3.6 米，预算 30 万，静音区靠窗。','800㎡工业风健身房，层高5.6米，预算60万元，有氧区靠窗，黑灰色配橙色灯带。','120平方米奶油风咖啡厅，预算20万，增加一个包间。']
+function preset(i){return {type:types[i],area:[360,800,120][i],width:[24,32,15][i],height:[3.6,5.6,3][i],style:['原木风','工业风','奶油风'][i],budget:[30,60,20][i],zones:sets[i].map((n,j)=>[n,[32,25,15,8,12,8][j]]),idea:''}}
+let hist=[],s,sel=0,tab=0,angle=0,model,timer
+try{hist=JSON.parse(localStorage.getItem('arch.v2')||'[]')}catch{}
+s=hist.at(-1)||preset(0)
+function toast(t){$('msg').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('msg').textContent='',4200)}
+function save(){hist.push(structuredClone(s));hist=hist.slice(-24);persist()}
+function persist(){try{localStorage.setItem('arch.v2',JSON.stringify(hist))}catch{toast('浏览器不允许保存，请导出 JSON')} $('log').innerHTML=hist.map((v,i)=>'<button onclick="restore('+i+')">版本 '+(i+1)+' · '+esc(v.type)+' '+v.area+'㎡</button>').reverse().join('')}
+function restore(i){s=structuredClone(hist[i]);sel=0;draw();$('note').textContent='已打开版本 '+(i+1)+'。继续修改会保存新版本。'}
+function undo(){if(hist.length<2)return toast('已是初始方案');hist.pop();restore(hist.length-1);persist()}
+function example(i){$('ask').value=samples[i];$('ask').focus()}
+function normalize(v){
+if(!v||!Array.isArray(v.zones)||v.zones.length<3||v.zones.length>10||!(v.area>=10&&v.area<=50000&&v.width>=2&&v.width<=500&&v.height>=2&&v.height<=30&&v.budget>=0&&v.budget<=1e6&&v.area/v.width>=2&&v.area/v.width<=500))throw Error('请检查面积、长宽、层高和分区（3–10 个）。')
+let z=v.zones.map(([n,w])=>{if(typeof n!='string'||!n.trim()||!(w>0&&w<=10000))throw Error('分区应有名称和正数权重');return [n.trim().slice(0,14),+w]})
+let sum=z.reduce((a,b)=>a+b[1],0)
+return {type:String(v.type).slice(0,18),area:+v.area,width:+v.width,height:+v.height,style:String(v.style).slice(0,24),budget:+v.budget,zones:z.map(([n,w])=>[n,w*100/sum]),idea:String(v.idea||'').slice(0,800)}}
+function apply(v,t){s=normalize(v);sel=0;save();draw();$('note').textContent=t;$('ask').value='';$('modal').close()}
+function rules(t){
+let k=types.findIndex(n=>t.includes(n)),v=k>=0&&(s.type!==types[k]||samples.includes(t))?preset(k):structuredClone(s),hits=[],z=v.zones
+function num(re){return +(t.match(re)||[])[1]||0}
+let a=num(/([\d.]+)\s*(?:平|㎡|m²|m2)/i),w=num(/(?:长|开间)\s*([\d.]+)/),d=num(/(?:宽|进深)\s*([\d.]+)/),h=num(/(?:层高|净高|高)\s*([\d.]+)/),b=num(/([\d.]+)\s*万/)||num(/预算\D*([\d.]+)\s*元/)/10000
+if(k>=0)hits.push(types[k]);let pair=t.match(/([\d.]+)\s*米?\s*[xX×*]\s*([\d.]+)/);if(pair){w=+pair[1];d=+pair[2]}if(w&&d)a=w*d
+if(a||w||d){v.area=a||v.area;v.width=w||(d?v.area/d:Math.sqrt(v.area*1.6));hits.push('尺寸')}
+if(h){v.height=h;hits.push('层高')}if(b){v.budget=b;hits.push('预算')}
+let style=t.match(/(?:现代工业|工业|奶油|日式|现代|极简|北欧|原木|科技|侘寂|新中式)风?/)
+if(style){v.style=style[0];hits.push(v.style)}
+let add=t.match(/(?:增加|新增|加上|添加)(?:一[个间])?([\u4e00-\u9fa5]{1,7}?(?:室|区|间|台|房|厅|吧))/)
+if(add&&!z.some(x=>x[0]===add[1])){z.push([add[1],10]);hits.push(add[1])}
+for(let q of [...z]){let n=q[0],p=t.indexOf(n);if(p<0)continue
+let r=t.slice(p+n.length).split(/[，。；,]/)[0],f=t.slice(Math.max(0,p-3),p)
+if(/删除|去掉|取消/.test(f)){z.splice(z.indexOf(q),1);hits.push('删除'+n);continue}
+if(/靠窗|窗边|采光/.test(r)){z.splice(z.indexOf(q),1);z.unshift(q);hits.push(n+'靠窗')}
+let m=r.match(/(扩大|放大|缩小|减小|增大|加大|改为|占|调到|改成)\s*([\d.]+)?\s*(%|㎡|平)?/);if(m){let target=/改为|占|调到|改成/.test(m[1])?+m[2]*(/㎡|平/.test(m[3])?100/v.area:1):q[1]*(1+(/缩|减/.test(m[1])?-1:1)*(+m[2]||20)/100)
+if(target>0&&target<95){q[1]=target*z.filter(x=>x!==q).reduce((a,x)=>a+x[1],0)/(100-target);hits.push(n+'占比')}}}
+if(!hits.length)throw Error('本地规则未识别这句话。可试“静音区扩大20%”，或用 ChatGPT 深化。')
+v.idea=(v.idea+' '+t).trim().slice(-700);apply(v,'本地规则已处理 '+hits.join('、')+'。\n其余描述保留在设计说明中，未指定参数沿用示例或上一版。')}
+function promptText(){return '你是室内概念设计师。按需求修改当前方案，保留未提及条件。只输出一个 JSON，无 Markdown。area 平方米，width 为东西向长度米，进深为面积除以长度，height 米，budget 万元。zones 为3至10个[中文名称,面积百分比]，前两区靠北窗，余区在南，按从西到东排序。idea 写中文设计理念、动线、材料、待复核假设。不要声称符合规范。当前方案 '+JSON.stringify(s)+'。用户要求 '+($('ask').value||'请优化当前设计。')}
+async function run(){let t=$('ask').value.trim();if(!t)return toast('请先输入想法，或点击示例')
+try{if(!$('mode').selectedIndex)return rules(t)
+if(!navigator.gpu||!await navigator.gpu.requestAdapter())throw Error('当前浏览器没有可用的 WebGPU，请用 ChatGPT 深化。')
+$('run').disabled=true
+if(!model){$('note').textContent='正在准备本地模型…';let lib=await import('https://esm.sh/@mlc-ai/web-llm@0.2.79');model=await lib.CreateMLCEngine('Qwen2.5-1.5B-Instruct-q4f32_1-MLC',{initProgressCallback:r=>$('note').textContent=r.text})}
+$('note').textContent='AI 正在推演空间…'
+let ans=await model.chat.completions.create({messages:[{role:'user',content:promptText()}],temperature:0.2,max_tokens:1000,response_format:{type:'json_object'}})
+apply(parse(ans.choices[0].message.content),'浏览器 AI 已生成草案，请核对尺寸与设计说明。')
+}catch(e){$('note').textContent='未更改方案。'+e.message+($('mode').selectedIndex?' 可切换本地规则或用 ChatGPT 深化。':'')}finally{$('run').disabled=false}}
+function parse(t){return JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1))}
+function move(i){let j=sel+i;if(!s.zones[j])return;let z=s.zones;[z[j],z[sel]]=[z[sel],z[j]];sel=j;draw();save()}
+function resizeZone(w){let old=s.zones[sel][1];s.zones.forEach((q,i)=>q[1]=i===sel?+w:q[1]*(100-w)/(100-old));draw()}
+function rooms(){let x=0,y=0,sum=s.zones[0][1]+s.zones[1][1],D=s.area/s.width
+return s.zones.map(([n,p],i)=>{if(i===2){x=0;y=D*sum/100}let h=i<2?D*sum/100:D-y,w=s.area*p/100/h,r={x,y,w,h,n,p,i};x+=w;return r})}
+const cols=['#b7d9c5','#f2d5ac','#adcedb','#e7b9a7','#c6c3dd','#d4dba7','#ecd094','#a5c6bc','#e0c7cb','#c8d1d5']
+function choose(i){sel=i;draw()}
+function view(i){tab=i;draw()}
+function sketch(iso){
+let W=s.width,D=s.area/W,H=s.height,P=(x,y,z=0)=>{for(let j=0;j<angle&&iso;j++) [x,y]=[-y,x];return iso?[(x-y)*.866,(x+y)*.5-z]:[x,y]},all=[],out='',labels='',items=[]
+function poly(pts,c,line='#42554e',th=.05){let xy=pts.map(p=>P(...p));all.push(...xy);out+='<polygon points="'+xy.join(' ')+'" fill="'+c+'" stroke="'+line+'" stroke-width="'+th+'"/>'}
+function box(x,y,w,d,h,c){let a=[[x,y],[x+w,y],[x+w,y+d],[x,y+d]],b=a.map(p=>[...p,h])
+if(iso){for(let j of [[1,2],[0,1],[0,3],[2,3]][angle]){let k=(j+1)%4;poly([a[j],a[k],b[k],b[j]],j%2?'#81998d':'#aabbaf')}}poly(iso?b:a,c)}
+let f=Math.max(W,D)/39
+function label(x,y,t,size=f){let [a,b]=P(x,y);labels+='<text x="'+a+'" y="'+b+'" text-anchor="middle" font-size="'+size+'" font-weight="600" fill="#173e34" stroke="white" stroke-width="'+size*.16+'" paint-order="stroke">'+esc(t)+'</text>'}
+for(let {x,y,w,h,n,i} of rooms()){
+out+='<g onclick="choose('+i+')" style="cursor:pointer"><title>'+esc(n)+' '+rnd(w*h)+'㎡</title>'
+poly([[x,y],[x+w,y],[x+w,y+h],[x,y+h]],cols[i],i===sel?'#196449':'#344e46',i===sel?f*.17:f*.07)
+out+='</g>'
+let gym=/力量|有氧|私教/.test(n),desk=/静音|学习|讨论|阅读|座|包间|自习/.test(n),entry=/台|接待|入口/.test(n)
+let nx=Math.min(9,Math.floor((w-.6)/(gym?2:1.65))),ny=Math.min(6,Math.floor((h-.6)/(gym?2.8:1.95)))
+function add(X,Y,A,B,C,color){items.push([X,Y,A,B,C,color])}
+if(desk||gym)for(let u=0;u<nx;u++)for(let v=0;v<ny;v++){let X=x+w*(u+.5)/nx,Y=y+h*(v+.5)/ny
+if(gym){add(X-.45,Y-.95,.9,1.9,.22,'#516361');add(X-.46,Y-.96,.92,.25,1.1,'#d99b65')}
+else{add(X-.6,Y-.55,1.2,.65,.75,'#fff4dc');add(X-.23,Y+.18,.46,.44,.46,'#738e81')}}
+else if(w>1.4&&h>1.6)add(x+w*.16,y+h*.36,w*.68,Math.min(.8,h*.3),entry?1:.55,'#fff3dd')
+if(!iso&&w>f*1.3){let fs=Math.min(f,w/(n.length+.7),h/3);label(x+w/2,y+h*.49,n,fs);label(x+w/2,y+h*.49+fs*1.2,rnd(w*h)+'㎡',Math.min(fs*.78,w/6))}
+}
+out+='<g pointer-events="none">'
+if(iso){let edges=[[0,0,W,.13],[0,0,.13,D],[0,D-.13,W,.13],[W-.13,0,.13,D]]
+for(let j of [[0,1],[1,2],[2,3],[3,0]][angle])box(...edges[j],H,'#f8f5e9')}
+else{label(W/2,-f,'北 ↑   采光面 · '+rnd(W)+' m');label(W/2,D+1.6*f,'进深 '+rnd(D)+' m')}
+let depth=([x,y,w,d])=>P(x+w/2,y+d/2)[1]
+items.sort((a,b)=>depth(a)-depth(b)).forEach(q=>box(...q))
+let bounds=[0,1].map(i=>all.map(p=>p[i])),[x,y]=bounds.map(q=>Math.min(...q)),[w,h]=bounds.map(q=>Math.max(...q)-Math.min(...q)),m=f*2.8
+return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+[x-m,y-m,w+m*2,h+m*2].join(' ')+'">'+out+'</g>'+labels+'</svg>'}
+function brief(){return s.type+' / '+s.style+'\n'+s.area+' ㎡ · 层高 '+s.height+' m · 预算 '+s.budget+' 万元\n\n'+(s.idea||'北侧布置静音与阅读空间，南侧集中接待和交流。')+'\n\n'+rooms().map(r=>r.n+'   '+rnd(r.w)+' × '+rnd(r.h)+' m   /   '+rnd(r.w*r.h)+' ㎡').join('\n')+'\n\n材料建议\n'+(/工业|科技/.test(s.style)?'深灰金属、吸声顶板、暖色线性灯':/奶油/.test(s.style)?'米白涂料、浅色木饰面、暖白漫射灯':'浅橡木、亚麻色吸声板、柔光吊灯')+'\n\n落地前需补充实测柱网、门窗、出口和设备条件。家具仅作意向示意，尚未扣除墙体和通道面积。'}
+function draw(){
+$('tabs').innerHTML=['平面布局','三维轴测','设计说明','预算分配'].map((n,i)=>'<button class="'+(tab===i?'active':'')+'" onclick="view('+i+')">'+n+'</button>').join('')
+$('name').textContent=s.type+' · '+s.style;$('info').textContent=s.area+' ㎡';$('dims').textContent=rnd(s.width)+' × '+rnd(s.area/s.width)+' m · 层高 '+s.height+' m'
+$('zones').innerHTML=s.zones.map(([n,p],i)=>'<button class="'+(sel===i?'active':'')+'" onclick="choose('+i+')"><i style="background:'+cols[i]+'"></i>'+esc(n)+'<b>'+rnd(p*s.area/100)+'㎡</b></button>').join('')
+$('size').value=s.zones[sel][1];$('ratio').textContent=s.zones[sel][0]+' · '+rnd(s.zones[sel][1])+'%'
+$('stage').innerHTML=tab<2?sketch(tab===1):'<div id="brief">'+esc(tab===2?brief():'预算上限   '+s.budget+' 万元\n平均   '+Math.round(s.budget*10000/s.area)+' 元 / ㎡\n\n'+s.zones.map(([n,p])=>n+'    '+rnd(p*s.budget/100)+' 万元').join('\n')+'\n\n按面积占比分摊，仅作资金计划，未按材料或工程量报价。')+'</div>'
+$('legend').innerHTML=['点击色块选择分区 · 家具示意，未预留实际通道','<button onclick="angle=(angle+1)%4;draw()">旋转 90° ↻</button>　剖开两面外墙展示体量','<button onclick="renderPrompt()">生成效果图提示词 ↗</button>','<button onclick="edit()">调整预算</button>'][tab]}
+function modal(title,body){$('body').innerHTML='<h2>'+title+'</h2>'+body;$('modal').showModal()}
+function edit(){modal('调整参数',['面积 ㎡','东西长度 m','层高 m','预算 万元','风格','当前分区名称'].map((n,i)=>'<p>'+n+'<br><input id="e'+i+'" value="'+esc([s.area,s.width,s.height,s.budget,s.style,s.zones[sel][0]][i])+'"></p>').join('')+'<button class="primary" onclick="update()">应用调整</button><p id="err"></p>')}
+function update(){try{let v=structuredClone(s);[v.area,v.width,v.height,v.budget,v.style,v.zones[sel][0]]=Array.from({length:6},(_,i)=>$('e'+i).value);apply(v,'已更新参数。')}catch(e){$('err').textContent=e.message}}
+function bridge(){modal('ChatGPT 协作','<p>复制下方内容发给 ChatGPT，再把回复粘贴到第二格。提交前请检查项目隐私。</p><textarea id="send" rows="5"></textarea><button onclick="copyText()">复制需求</button> <a target="_blank" rel="noopener" href="https://chatgpt.com/">打开 ChatGPT ↗</a><textarea id="reply" rows="5" placeholder="粘贴返回的 JSON 或已保存的项目 JSON"></textarea><button class="primary" onclick="accept()">应用方案</button><p id="err"></p>');$('send').value=promptText()}
+function accept(){try{apply(parse($('reply').value),'已导入方案，请核对设计说明。')}catch(e){$('err').textContent='导入失败，请检查 JSON。'+e.message}}
+function renderPrompt(){modal('效果图提示词','<p>将提示词和导出的平面图一同发给 ChatGPT 生成概念图。</p><textarea id="send" rows="10"></textarea><button onclick="copyText()">复制提示词</button> <a href="https://chatgpt.com/" target="_blank" rel="noopener">打开 ChatGPT ↗</a>');$('send').value='请生成一张横向室内建筑可视化效果图，以'+s.zones[sel][0]+'为主体，视高1.6米，24mm移轴镜头，北侧自然采光，真实材料纹理，垂直线校正，保留平面图中的区域相邻关系，无文字。\n'+brief()}
+async function copyText(){let e=$('send');e.select();try{await navigator.clipboard.writeText(e.value);e.previousElementSibling.textContent='已复制，请粘贴至 ChatGPT。'}catch{e.previousElementSibling.textContent='请按 Ctrl+C 复制选中的文字。'}}
+function dxf(){let a=[0,'SECTION',2,'HEADER',9,'$INSUNITS',70,4,0,'ENDSEC',0,'SECTION',2,'ENTITIES'],lines=new Set()
+function line(x,y,X,Y){let c=[x,-y,X,-Y].map(n=>Math.round(n*1000));if(lines.has(c.join()))return;lines.add(c.join());a.push(0,'LINE',8,'ZONES',10,c[0],20,c[1],30,0,11,c[2],21,c[3],31,0)}
+let D=s.area/s.width;for(let y of [0,rooms()[0].h,D])line(0,y,s.width,y)
+for(let r of rooms()){line(r.x,r.y,r.x,r.y+r.h);if(r.x+r.w>s.width-.0001)line(s.width,r.y,s.width,r.y+r.h)}
+return [...a,0,'ENDSEC',0,'EOF',''].join('\r\n')}
+function show(){modal('导出方案','<p>DXF 只含分区线，导入 CAD 或 Revit 时选择毫米。JSON 可从「用 ChatGPT 深化」重新导入。</p><div class="row">'+['JSON','DXF','SVG','TXT'].map((x,i)=>'<button onclick="download('+i+')">'+x+'</button>').join('')+'</div><br><button onclick="$(\'modal\').close();window.print()">打印当前视图 / PDF</button>')}
+function download(i){let a=document.createElement('a');a.download='ArchMind.'+['json','dxf','svg','txt'][i];a.href=URL.createObjectURL(new Blob([[JSON.stringify(s,null,2),dxf(),sketch(tab===1).replace(/onclick="[^"]*"/g,''),brief()][i]],{type:'application/octet-stream'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+if(!hist.length){save();example(0)}else persist()
+$('note').textContent=hist.length===1?'当前为示例方案。输入需求，或试试“增加一个茶水间”。':'已恢复本机最近方案，可继续修改。'
+draw()
+</script></html>
